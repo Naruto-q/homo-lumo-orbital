@@ -1,8 +1,16 @@
 {
   "name": "homo-lumo-orbital",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DSH plugin: HOMO/LUMO orbital visualization — Multiwfn cubes, VMD isosurfaces, consistent scale, shared energy-level figure",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Naruto-q/homo-lumo-orbital.git"
+  },
+  "homepage": "https://github.com/Naruto-q/homo-lumo-orbital#readme",
+  "bugs": {
+    "url": "https://github.com/Naruto-q/homo-lumo-orbital/issues"
+  },
   "type": "module",
   "main": "index.js",
   "exports": {

@@ -40,7 +40,7 @@ From a release tarball (npm installs it globally, then the plugin manager
 finds the package by name):
 
 ```bash
-npm install -g https://github.com/Naruto-q/homo-lumo-orbital/releases/download/v1.0.0/homo-lumo-orbital-1.0.0.tgz
+npm install -g https://github.com/Naruto-q/homo-lumo-orbital/releases/download/v1.0.1/homo-lumo-orbital-1.0.1.tgz
 dsh plugin --profile <your-profile> add homo-lumo-orbital
 ```
 
@@ -62,11 +62,13 @@ python scripts/make_orbitals.py mol.fchk --name "Chloromethane" \
     -o out/ --px-per-A 180
 
 python scripts/make_level_figure.py -o levels.png \
-    out/Chloromethane_orbitals.json other/other_orbitals.json \
-    --label "Chloromethane=Chloromethane" --font-scale 1.25
+    out/Chloromethane_orbitals.json other/Water_orbitals.json \
+    --px-per-ev 95 --img-scale 0.5
 ```
 
-Paths above are relative to `skills/homo-lumo-orbital/`.
+Paths above are relative to `skills/homo-lumo-orbital/`. The figure text is English
+by default (`--lang zh` for Chinese); use `--label OLD=NEW` to give a system a
+display name that differs from the `--name` stored in its `*_orbitals.json`.
 
 ## External requirements
 
@@ -98,9 +100,10 @@ skills/homo-lumo-orbital/
 
 ## Tested on
 
-Multiwfn 2024, VMD 1.9.x with Tachyon (CPU), ImageMagick 7, Python 3.12,
-Debian/Ubuntu Linux. Windows/macOS paths are supported but not yet tested
-end-to-end; run a low-resolution smoke test first.
+Multiwfn (Linux build), VMD 1.9.3 with Tachyon 0.99.1 (CPU renderer),
+ImageMagick 7.1.2, Python 3.12, Debian/Ubuntu Linux. Windows/macOS code paths
+are supported but not yet tested end-to-end; run a low-resolution smoke test
+(`--res 600x450 --aasamples 1`) before the full-quality run.
 
 ## License
 
