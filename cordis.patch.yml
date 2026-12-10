@@ -1,0 +1,11 @@
+# homo-lumo-orbital bundle patch.
+#
+# index.js does the machine-specific work at runtime: it syncs
+# skills/homo-lumo-orbital into the user skill library (~/.agents/skills by
+# default, or config.skillDir). There is no MCP server and no absolute path in
+# this patch, so the plugin is portable.
+- insert:
+    - id: homo-lumo-orbital
+      name: homo-lumo-orbital
+      config:
+        {}

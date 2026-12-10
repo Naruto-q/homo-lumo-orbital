@@ -1,0 +1,39 @@
+{
+  "name": "homo-lumo-orbital",
+  "version": "1.0.0",
+  "description": "DSH plugin: HOMO/LUMO orbital visualization — Multiwfn cubes, VMD isosurfaces, consistent scale, shared energy-level figure",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "skill",
+    "homo",
+    "lumo",
+    "molecular-orbital",
+    "frontier-orbitals",
+    "multiwfn",
+    "vmd",
+    "computational-chemistry"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
