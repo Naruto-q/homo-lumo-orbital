@@ -9,8 +9,11 @@ isosurfaces → images are cropped with a single content bbox → matplotlib lay
 several systems out on one energy axis. All systems are rendered at the same
 `px/Å`, so atom sizes and molecular dimensions are directly comparable.
 
-The figure text (title, axis, column headers, notes) is **English by default**;
-`--lang zh` switches it back to Chinese.
+The figure text (axis, column headers) is **English by default**; `--lang zh`
+switches it back to Chinese. The level figure has **no title** unless you pass
+`--title "..."`, and its footnotes are written to a sidecar `levels.notes.txt`
+next to the PNG instead of being drawn on the figure — pass `--notes-on-figure`
+if you want them printed on the image.
 
 ## What the plugin does
 
@@ -181,6 +184,8 @@ python scripts/make_level_figure.py -o levels.png \
 Paths above are relative to `skills/homo-lumo-orbital/`. The figure text is English
 by default (`--lang zh` for Chinese); use `--label OLD=NEW` to give a system a
 display name that differs from the `--name` stored in its `*_orbitals.json`.
+The figure is title-less by default and drops its footnotes into
+`levels.notes.txt` (same stem as `-o`), so the PNG stays clean for papers.
 
 ## Layout
 

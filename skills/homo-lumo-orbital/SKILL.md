@@ -1,12 +1,12 @@
 ---
 name: homo-lumo-orbital
-x-version: 5
+x-version: 6
 description: 从 Gaussian 波函数文件（.fch/.fchk）出发，用 Multiwfn 生成轨道 cube、VMD 渲染 HOMO/LUMO 等值面图，并可按统一像素比例拼成共享能量轴的能级图。触发词：HOMO、LUMO、分子轨道、轨道图、能级图、波函数可视化、Multiwfn、VMD、cube 文件、isosurface。
 whenToUse: The user asks for HOMO/LUMO or frontier-orbital visualization, molecular-orbital isosurfaces, orbital energy levels and gaps, or mentions Multiwfn, VMD, cube files, fch/fchk wavefunctions.
 metadata:
   title: "HOMO/LUMO Orbital Visualization"
   engines: "Multiwfn; VMD + Tachyon; ImageMagick; Python + matplotlib"
-version: 1.2.1
+version: 1.2.2
 description_zh: "HOMO/LUMO 轨道可视化：Multiwfn 抽 cube + VMD 渲染 + 统一比例 + 能级拼图"
 description_en: "HOMO/LUMO orbital visualization: Multiwfn cubes, VMD isosurfaces, consistent scale, energy-level figure."
 display_name: "HOMO/LUMO 轨道可视化"
@@ -199,20 +199,24 @@ python scripts/make_level_figure.py \
 
 共享一根能量轴，每套体系一列：左侧能级短棒 + 数值，右侧 HOMO/LUMO 图垂直居中于对应能级，末端双箭头标 ΔE。
 
-- **图内文字默认英文**（主标题、纵轴 `Orbital energy / eV`、`0 eV`、脚注）：`--lang zh` 切回中文
+- **图内文字默认英文**（列标题、纵轴 `Orbital energy / eV`、`0 eV`）：`--lang zh` 切回中文
+- **默认不画主标题**：图面最上面直接就是列标题；需要标题时显式 `--title "..."`（`--no-title` 保留兼容）
 - `--label NAME=DISPLAY` 覆盖列标题（可多次），中文名 json 也能出英文图
-- `--no-title` 不画主标题；`--title "..."` 自定义主标题
 - `--ylabel "Energy(eV)"` 覆盖纵轴标签（默认 `Orbital energy / eV`，`--lang zh` 时为 `轨道能量 / eV`）
 - `--no-sub` 列标题只留体系名，不画下面的 method/basis 小字
-- `--no-note` 不画底部脚注（自动的能量说明、比例说明、简并提示、正 LUMO 提示一并去掉）
+- **脚注默认不进图**：自动脚注（等值面取值、像素比例、简并提示、正 LUMO 提示）写到与输出同名的
+  `<输出名>.notes.txt`（如 `levels.notes.txt`），图面保持干净，投稿/排版时脚注另贴图注即可
+  - `--no-note` 连 txt 也不生成
+  - `--note-out PATH` 指定 txt 路径
+  - `--notes-on-figure` 回到旧行为：把脚注折行印在图底部（此时底边留白会按行数自动加高）
 - `--px-per-ev 95` 控制能量刻度疏密
 - `--img-scale 0.5` 控制轨道图缩放；**0.5 配 180 px/Å 恰好让常规体系的两张图不重叠**（等效 90 px/Å）
 - `--font-scale 1.25` 画布很宽（≥2000 px）时放大全部字号；标注偏移与脚注行距会一起缩放
-- `--note "..."` 追加脚注（可多次），排在自动脚注之前
+- `--note "..."` 追加脚注（可多次），排在自动脚注之前，同样写入 txt
 - 出现重叠时脚本会在 stderr 提示，调小 `--img-scale` 或调大 `--px-per-ev`
 
-**脚注会自动折行**（英文比中文长得多）：按画布宽度断行，行数多到压住最低能级的轨道图时，
-底边留白自动加高，`--margin-bot` 只是最小值。所以英文长脚注不必再手调 `--margin-bot`。
+**只有 `--notes-on-figure` 时脚注才折行**（英文比中文长得多）：按画布宽度断行，行数多到压住
+最低能级的轨道图时底边留白自动加高，`--margin-bot` 只是最小值。默认的 txt 不折行，一行一条。
 
 ## 两个必须知道的技术点
 
@@ -230,6 +234,11 @@ px_per_A = 图像像素宽度 × scale_matrix[0][0] / 4
 ```
 k = 目标px_per_A × 4 / (图像宽度 × s0)
 ```
+
+**这条式子只在 4:3 画布（默认 `--res 2000x1500`）成立。** VMD 正交投影的可见高度只由
+`scale_matrix` 决定、与画布高度挂钩，可见宽度再按宽高比推出，所以实际像素密度是
+`px_per_A = 图像高度 × s / 3`，与宽度无关。用 1:1 或 16:9 画布时，上面两式会按
+`(W/H)/(4/3)` 的比例把尺度算偏（1:1 偏大 33%，会出现静默裁切）。目前**请让 `--res` 保持 4:3**。
 
 ### 视角
 

@@ -7,7 +7,9 @@
 
 图内文字默认英文（--lang zh 切回中文）：
   - 列标题取自 json 的 name，可用 --label 旧名=新名 覆盖（英文体系名从 --name 传英文最省事）
-  - 脚注按画布宽度自动折行，底边留白按实际行数自动加高，不会裁字
+  - 默认不画主标题（需要时 --title "..." 显式给）
+  - 脚注默认不进图：自动脚注（等值面取值、像素比例、简并、正 LUMO 等）写到与
+    输出同名的 <out>.notes.txt 里，图面保持干净；确实要印在图上时加 --notes-on-figure
 
 用法：
   python make_level_figure.py -o levels.png a_orbitals.json b_orbitals.json
@@ -66,6 +68,7 @@ TEXT = {
                "or raise --px-per-ev.",
         noname="no --label given for %r; column header uses it verbatim.",
         pxwarn="px-per-A differs across systems %s; atom sizes will not be comparable.",
+        notes_head="Notes for %s",
     ),
     "zh": dict(
         axis="轨道能量 / eV",
@@ -80,6 +83,7 @@ TEXT = {
                "或调大 --px-per-ev。",
         noname="%r 没有对应的 --label，列标题原样使用。",
         pxwarn="各体系的 px_per_A 不一致 %s，原子大小将不可直接比较。",
+        notes_head="%s 的图注",
     ),
 }
 
@@ -188,8 +192,9 @@ def main():
     ap.add_argument("--e-max", type=float, default=None)
     ap.add_argument("--col-gap", type=int, default=GAP_COL)
     ap.add_argument("--title", default=None,
-                    help="图的主标题；不给则不画。默认按 --lang 取内置标题")
-    ap.add_argument("--no-title", action="store_true", help="不画主标题")
+                    help="图的主标题；默认不画，需要时显式给文字")
+    ap.add_argument("--no-title", action="store_true",
+                    help="（保留兼容）不画主标题——这已是默认行为")
     ap.add_argument("--lang", choices=("en", "zh"), default="en",
                     help="图内文字语言（默认英文）")
     ap.add_argument("--label", action="append", default=[], metavar="NAME=DISPLAY",
@@ -197,8 +202,13 @@ def main():
     ap.add_argument("--font-scale", type=float, default=1.0,
                     help="所有字号统一乘以此系数；画布很宽/很高时按需放大")
     ap.add_argument("--note", action="append", default=[],
-                    help="追加脚注（可多次），排在自动脚注之前；--no-note 时不生效")
-    ap.add_argument("--no-note", action="store_true", help="不画底部脚注（自动脚注一并去掉）")
+                    help="追加脚注（可多次），排在自动脚注之前；默认写入 .notes.txt")
+    ap.add_argument("--no-note", action="store_true",
+                    help="连 .notes.txt 也不生成（默认只写 txt，不画在图上）")
+    ap.add_argument("--note-out", default=None,
+                    help="脚注 txt 路径，默认取输出名 + .notes.txt")
+    ap.add_argument("--notes-on-figure", action="store_true",
+                    help="把脚注印在图底部（旧版行为）；默认只写 txt，图面留干净")
     ap.add_argument("--ylabel", default=None, help="纵轴标签，默认按 --lang 取文案")
     ap.add_argument("--no-sub", action="store_true",
                     help="列标题只留体系名，不画下面的 method/basis 小字")
@@ -232,10 +242,7 @@ def main():
     e_min = float(int(e_min) - (0 if e_min == int(e_min) else 1))
     e_max = float(int(e_max) + (0 if e_max == int(e_max) else 1))
 
-    if args.no_title:
-        title = ""
-    else:
-        title = args.title if args.title is not None else T["title"]
+    title = "" if args.no_title else (args.title or "")
     TITLE_H = 74 * FS if title else 0
     Y0 = MARGIN_TOP + TITLE_H
 
@@ -345,7 +352,7 @@ def main():
         ax.text(xa + 16 * FS, ym + 15 * FS, "%.2f eV" % (s["EL"] - s["EH"]), ha="left",
                 va="center", fontsize=15 * FS, color="#333333", family=zh)
 
-    # 页脚：英文脚注比中文长得多，按可用宽度折行并自动加高画布
+    # 脚注：默认只落盘成 txt，图面保持干净；--notes-on-figure 才印在底部
     if args.no_note:
         notes = []
     else:
@@ -362,16 +369,25 @@ def main():
         notes.append(T["posl"] % ", ".join("%s (%+.2f eV)" % (s["name"], s["EL"])
                                            for s in posl))
 
+    notes_txt = None
+    if notes:
+        notes_txt = args.note_out or (os.path.splitext(args.out)[0] + ".notes.txt")
+        head = [T["notes_head"] % os.path.basename(args.out),
+                "-" * 60]
+        with open(notes_txt, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(head + ["- " + n for n in notes]) + "\n")
+
     fs_note = 13 * FS
     lh = NOTE_LH * FS
     max_px = W - (X_START - 30) - 44
     lines = []
-    for n in notes:
-        lines.extend(_wrap(fig, n, max_px, fs_note, zh))
+    if args.notes_on_figure:
+        for n in notes:
+            lines.extend(_wrap(fig, n, max_px, fs_note, zh))
 
     y_first = H - NOTE_PAD - lh * (len(lines) - 1)
     need_top = y_of(e_min) + 26
-    if y_first < need_top:                     # 脚注放不下 → 底部加高
+    if lines and y_first < need_top:                    # 脚注放不下 → 底部加高
         H = int(need_top + NOTE_PAD + lh * (len(lines) - 1) + 1)
         fig.set_size_inches(W / 100.0, H / 100.0)
         ax.set_ylim(H, 0)
@@ -384,7 +400,11 @@ def main():
         y += lh
 
     fig.savefig(args.out, dpi=100, facecolor="white")
-    print("saved %s  %d x %d  (%d note lines)" % (args.out, W, H, len(lines)))
+    print("saved %s  %d x %d%s"
+          % (args.out, W, H,
+             "  (%d note lines on figure)" % len(lines) if lines else ""))
+    if notes_txt:
+        print("notes -> %s  (%d lines)" % (notes_txt, len(notes)))
 
 
 def _isoval_of(paths):
