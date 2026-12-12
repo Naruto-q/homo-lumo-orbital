@@ -35,14 +35,16 @@ the same commands work on all three platforms:
 
 | Platform | Status | Platform-specific bits handled by the scripts |
 |---|---|---|
-| Linux | Tested end-to-end | `tachyon_LINUXAMD64` autodetected; `magick` or `convert` |
-| Windows | **Supported** — adapted and guarded, not yet tested end-to-end here | `Multiwfn.exe` / `vmd.exe` / `tachyon_WIN32.exe` autodetected; `convert.exe` (the Windows disk-conversion tool) is explicitly refused; Tcl templates receive bare cube filenames so backslashes never act as escapes; Tcl files are written with LF |
-| macOS | **Supported** — same code path as Linux, not tested end-to-end here | Tachyon found by glob inside the VMD tree (`tachyon_DARWINARM64` / `DARWINAMD64`); set `VMD_BIN` to the binary inside `VMD.app/Contents/MacOS` |
+| Linux | **Tested end-to-end** | `tachyon_LINUXAMD64` autodetected; `magick` or `convert` |
+| Windows | **Tested end-to-end** | `Multiwfn.exe` / `vmd.exe` / `tachyon_WIN32.exe` autodetected; `convert.exe` (the Windows disk-conversion tool) is explicitly refused; Tcl templates receive bare cube filenames so backslashes never act as escapes; Tcl files are written with LF |
+| macOS | **Supported** — same code path as Linux, not tested end-to-end yet | Tachyon found by glob inside the VMD tree (`tachyon_DARWINARM64` / `DARWINAMD64`); set `VMD_BIN` to the binary inside `VMD.app/Contents/MacOS` |
 
 On Windows keep working paths free of spaces and non-ASCII characters — that is
-a Multiwfn limitation (its Fortran `argv` parsing), not this skill's. Set the
-four `*_BIN` variables described below and run one low-resolution smoke test
-(`--res 600x450 --aasamples 1`) before a full-quality render.
+a Multiwfn limitation (its Fortran `argv` parsing), not this skill's.
+
+On a new machine, run one low-resolution smoke test
+(`--res 600x450 --aasamples 1`) before the full-quality render: it takes
+seconds and catches a mis-set `*_BIN` right away.
 
 ## Prerequisites
 
@@ -197,16 +199,16 @@ skills/homo-lumo-orbital/
 
 ## Tested on
 
-Multiwfn (Linux build), VMD 1.9.3 with Tachyon 0.99.1 (CPU renderer),
-ImageMagick 7.1.2, Python 3.12, Debian/Ubuntu Linux — end to end, including the
-energy-level figure.
-
-The Windows path is adapted rather than merely "hoped to work": binary names
-(`Multiwfn.exe`, `vmd.exe`, `tachyon_WIN32.exe`), the `convert.exe` collision and
-backslashes in Tcl templates are all handled in code. It has not been exercised
-end to end on Windows here, so start with a low-resolution smoke test
-(`--res 600x450 --aasamples 1`) before a full-quality run. macOS shares the
-Linux code path and is supported on the same basis.
+- **Linux (Debian/Ubuntu)** — end to end: Multiwfn (Linux build), VMD 1.9.3 with
+  Tachyon 0.99.1 (CPU renderer), ImageMagick 7.1.2, Python 3.12.
+- **Windows** — end to end, same pipeline (wavefunction → cubes → VMD/Tachyon
+  render → cropped PNGs → energy-level figure) with `Multiwfn.exe`, `vmd.exe`,
+  `tachyon_WIN32.exe` and ImageMagick 7 `magick.exe`. What makes it work there:
+  per-platform binary names in the autodetect list, `convert.exe` refused, bare
+  cube filenames in the Tcl templates (no backslash escapes), Tcl written with
+  LF.
+- **macOS** — not verified end to end yet; it shares the Linux code path and
+  Tachyon is located by glob inside the VMD tree.
 
 ## License
 

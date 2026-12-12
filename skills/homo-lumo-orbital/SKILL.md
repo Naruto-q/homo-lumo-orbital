@@ -1,12 +1,12 @@
 ---
 name: homo-lumo-orbital
-x-version: 4
+x-version: 5
 description: 从 Gaussian 波函数文件（.fch/.fchk）出发，用 Multiwfn 生成轨道 cube、VMD 渲染 HOMO/LUMO 等值面图，并可按统一像素比例拼成共享能量轴的能级图。触发词：HOMO、LUMO、分子轨道、轨道图、能级图、波函数可视化、Multiwfn、VMD、cube 文件、isosurface。
 whenToUse: The user asks for HOMO/LUMO or frontier-orbital visualization, molecular-orbital isosurfaces, orbital energy levels and gaps, or mentions Multiwfn, VMD, cube files, fch/fchk wavefunctions.
 metadata:
   title: "HOMO/LUMO Orbital Visualization"
   engines: "Multiwfn; VMD + Tachyon; ImageMagick; Python + matplotlib"
-version: 1.2.0
+version: 1.2.1
 description_zh: "HOMO/LUMO 轨道可视化：Multiwfn 抽 cube + VMD 渲染 + 统一比例 + 能级拼图"
 description_en: "HOMO/LUMO orbital visualization: Multiwfn cubes, VMD isosurfaces, consistent scale, energy-level figure."
 display_name: "HOMO/LUMO 轨道可视化"
@@ -36,6 +36,8 @@ visibility: "public"
 | VMD + Tachyon | 渲染等值面；Tachyon 是 VMD 自带的光线追踪器（CPU 渲染，不需要显卡） | 必需（出图环节） | `vmd -h` 有 output；Tachyon 就在 VMD 安装目录里 |
 | ImageMagick | 量内容包围盒、裁白边、给 BMP 上色 | 必需（裁图环节） | `magick -version`（IM7）或 `convert -version`（IM6） |
 | Python 3.9+ 及 `numpy`、`matplotlib` | 解析 fch、批量调度、拼能级图 | numpy/matplotlib 只有拼图那步要 | `python -c "import numpy, matplotlib; print('ok')"` |
+
+Linux 和 Windows 上都实测跑通过整条流水线（Windows 见下面的平台表）；macOS 走 Linux 同一套代码，尚未实测。
 
 装到非标准位置时用环境变量指过去（**变量优先于自动探测**）：
 
@@ -120,7 +122,8 @@ source /home/uer/soft/miniconda3/etc/profile.d/conda.sh && conda activate atoms
 
 ## 平台：Linux / macOS / Windows
 
-脚本只依赖 Python 3 + 三个外部可执行文件，本身不绑定系统（**Windows 已适配**，见下表）。
+脚本只依赖 Python 3 + 三个外部可执行文件，本身不绑定系统
+（**Windows 已适配，整条流水线实测通过**；Linux 同样实测通过，见下表）。
 需要准备的只是**可执行文件定位**：
 `MULTIWFN_BIN`、`VMD_BIN`、`TACHYON_BIN`、`MAGICK_BIN` 四个环境变量优先于自动探测。
 
@@ -142,8 +145,9 @@ set MAGICK_BIN=C:\Program Files\ImageMagick-7.1.1-Q16-HDRI\magick.exe
 ```
 
 PowerShell 用 `$env:VMD_BIN="C:\Program Files\VMD\vmd.exe"` 这种写法；想一劳永逸就写进
-「系统属性 → 环境变量」。**首次在 Windows 上跑，先用 `--res 600x450 --aasamples 1` 出低分辨率
-试片**，确认三个二进制都调得起来，再跑全质量。
+「系统属性 → 环境变量」。**换到新机器或新版本 VMD 时，先 `--res 600x450 --aasamples 1`
+出一张试片**，确认三个二进制都调得起来，再跑全质量——几秒钟的事，比在 180 px/Å 上渲到一半
+才失败划算。
 
 脚本里所有路径都走 `os.path`，写 tcl 时只传 cube 的**文件名**（在 `_work` 目录里以 cwd 打开），
 所以 Windows 反斜杠不会在 Tcl 里被当转义符——这是刻意设计，**不要把绝对路径塞进 tcl 模板**。
