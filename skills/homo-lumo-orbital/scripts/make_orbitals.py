@@ -178,7 +178,12 @@ def main():
     ap.add_argument("--force-cube", action="store_true", help="强制重建 cube")
     ap.add_argument("--clean", action="store_true",
                     help="渲染完成后删掉临时 .dat/.bmp（cube 默认保留，方便复用）")
+    ap.add_argument("--img-format", choices=["png", "tif"], default="png",
+                    help="单轨道图格式（默认 png；tif 是 TIFF，投稿用）")
+    ap.add_argument("--img-dpi", type=int, default=300,
+                    help="写入图像的分辨率标签（默认 300 ppi），不影响像素数")
     args = ap.parse_args()
+    args.img_ext = "tif" if args.img_format in ("tif", "tiff") else "png"
 
     W, H = (int(x) for x in args.res.lower().split("x"))
     name = args.name or os.path.splitext(os.path.basename(args.wfn))[0]
@@ -233,9 +238,9 @@ def main():
     tags = ["HOMO", "LUMO"] if len(results) == 2 else ["orb%d" % r["orb"] for r in results]
     outs = []
     for r, tag in zip(results, tags):
-        fn = "%s_%s_orb%d.png" % (name, tag, r["orb"])
+        fn = "%s_%s_orb%d.%s" % (name, tag, r["orb"], args.img_ext)
         dst = os.path.join(args.outdir, fn)
-        mt.crop(os.path.join(work, r["raw"]), dst, box)
+        mt.crop(os.path.join(work, r["raw"]), dst, box, dpi=args.img_dpi)
         print("    -> %s" % dst)
         outs.append(dst)
 
@@ -248,7 +253,7 @@ def main():
                 energies_Ha={str(r["orb"]): info["energies_Ha"][r["orb"] - 1] for r in results},
                 gap_eV=round(info.get("gap_eV", 0.0), 4),
                 degenerate_with_homo=info.get("degenerate_with_homo", []),
-                images=outs)
+                img_dpi=args.img_dpi, images=outs)
     mpath = os.path.join(args.outdir, "%s_orbitals.json" % name)
     with open(mpath, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)

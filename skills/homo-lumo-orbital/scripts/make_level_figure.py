@@ -13,8 +13,12 @@
 
 用法：
   python make_level_figure.py -o levels.png a_orbitals.json b_orbitals.json
+  python make_level_figure.py -o levels.tif a_orbitals.json b_orbitals.json   # 投稿用，300 ppi
   python make_level_figure.py -o levels.png */../*_orbitals.json --px-per-ev 80 \
       --img-scale 0.31 --font-scale 1.25 --label "过氧化氢=Hydrogen peroxide"
+
+输出默认 300 ppi；写 .tif/.tiff 时是 TIFF + LZW 无损压缩，可直接投稿；--dpi 可改。
+--img-scale 取约 100/dpi（300 ppi 时 0.33）时，轨道图刚好按原始像素落地，不会被放大糊掉。
 
 需要 matplotlib（本机在 conda atoms 环境里有）。
 """
@@ -214,6 +218,8 @@ def main():
                     help="列标题只留体系名，不画下面的 method/basis 小字")
     ap.add_argument("--margin-bot", type=int, default=MARGIN_BOT,
                     help="底部留白的最小像素；脚注行数多时会自动加高")
+    ap.add_argument("--dpi", type=int, default=300,
+                    help="输出分辨率（默认 300 ppi，投稿够用）；100 等于旧版像素尺寸")
     args = ap.parse_args()
 
     FS = args.font_scale
@@ -333,7 +339,7 @@ def main():
             im = mpimg.imread(s[key])
             w, h = wh
             ax.imshow(im, extent=(xi, xi + w, y + h / 2, y - h / 2),
-                      interpolation="antialiased", zorder=2, aspect="auto")
+                      interpolation="lanczos", zorder=2, aspect="auto")
 
         gap_px = (y_of(s["EH"]) - y_of(s["EL"]))
         need = (hH + hL) / 2
@@ -399,10 +405,23 @@ def main():
                 color="#666666", family=zh)
         y += lh
 
-    fig.savefig(args.out, dpi=100, facecolor="white")
-    print("saved %s  %d x %d%s"
-          % (args.out, W, H,
+    # 输出：.tif/.tiff 存 TIFF（LZW 无损压缩），其余走 matplotlib 默认格式。
+    # 版式按 100 dpi 的像素坐标设计，改 --dpi 只放大栅格密度，物理尺寸与排版不变；
+    # 轨道图是位图，--img-scale ≈ 100/--dpi 时刚好按原始像素落地，不会被放大糊掉。
+    ext = os.path.splitext(args.out)[1].lower()
+    save_kw = dict(dpi=args.dpi, facecolor="white")
+    if ext in (".tif", ".tiff"):
+        save_kw["pil_kwargs"] = {"compression": "tiff_lzw"}
+    fig.savefig(args.out, **save_kw)
+    Wpx, Hpx = int(round(W * args.dpi / 100.0)), int(round(H * args.dpi / 100.0))
+    print("saved %s  %d x %d px @ %d ppi  (%.2f x %.2f in)%s"
+          % (args.out, Wpx, Hpx, args.dpi, Wpx / float(args.dpi), Hpx / float(args.dpi),
              "  (%d note lines on figure)" % len(lines) if lines else ""))
+    if args.img_scale * args.dpi / 100.0 > 1.05:
+        print("hint: --img-scale %.2f at %d ppi enlarges the orbital bitmaps by %.2fx; "
+              "use --img-scale %.2f for native pixels"
+              % (args.img_scale, args.dpi, args.img_scale * args.dpi / 100.0,
+                 100.0 / args.dpi), file=sys.stderr)
     if notes_txt:
         print("notes -> %s  (%d lines)" % (notes_txt, len(notes)))
 

@@ -1,12 +1,12 @@
 ---
 name: homo-lumo-orbital
-x-version: 6
+x-version: 7
 description: 从 Gaussian 波函数文件（.fch/.fchk）出发，用 Multiwfn 生成轨道 cube、VMD 渲染 HOMO/LUMO 等值面图，并可按统一像素比例拼成共享能量轴的能级图。触发词：HOMO、LUMO、分子轨道、轨道图、能级图、波函数可视化、Multiwfn、VMD、cube 文件、isosurface。
 whenToUse: The user asks for HOMO/LUMO or frontier-orbital visualization, molecular-orbital isosurfaces, orbital energy levels and gaps, or mentions Multiwfn, VMD, cube files, fch/fchk wavefunctions.
 metadata:
   title: "HOMO/LUMO Orbital Visualization"
   engines: "Multiwfn; VMD + Tachyon; ImageMagick; Python + matplotlib"
-version: 1.2.2
+version: 1.2.3
 description_zh: "HOMO/LUMO 轨道可视化：Multiwfn 抽 cube + VMD 渲染 + 统一比例 + 能级拼图"
 description_en: "HOMO/LUMO orbital visualization: Multiwfn cubes, VMD isosurfaces, consistent scale, energy-level figure."
 display_name: "HOMO/LUMO 轨道可视化"
@@ -188,6 +188,12 @@ python scripts/make_orbitals.py mol.fchk \
 | `--isoval 0.05` | 等值面阈值，常用 0.02–0.05 |
 | `--quality 2` | Multiwfn 网格 1/2/3，2 够用 |
 | `--clean` | 渲染完删掉临时 .dat/.bmp（cube 默认保留） |
+| `--img-format tif` | 直接出 TIFF（默认 png）；文件扩展名与 json 里的路径一起变 |
+| `--img-dpi 300` | 写进图像的分辨率标签（默认 300 ppi；只改元数据，不改像素数） |
+
+**投稿要 TIFF 就全程用 tif**：`--img-format tif` 出的单图带 300 ppi 标签、LZW 无损压缩；
+拼图那步 `-o levels.tif` 也是 300 ppi + LZW。单图本身是 180 px/Å 渲染的位图，
+300 ppi 下 1 in 打印宽度对应 300 px，180 px/Å 的 5 Å 分子有 900 px，足够。
 
 ### 2. 拼能级图
 
@@ -196,6 +202,15 @@ cd "$SKILL"
 python scripts/make_level_figure.py \
     -o levels.png A/A_orbitals.json B/B_orbitals.json C/C_orbitals.json
 ```
+
+投稿版直接写 `.tif`，默认就是 300 ppi：
+
+```bash
+python scripts/make_level_figure.py -o levels.tif ... --img-scale 0.33
+```
+
+`--img-scale` 取约 `100/--dpi`（300 ppi 时 **0.33**）时，轨道图正好按原始像素落地、不会被
+上采样放大糊掉；取 0.5 会放大到 1.5 倍，脚本会在 stderr 提醒。
 
 共享一根能量轴，每套体系一列：左侧能级短棒 + 数值，右侧 HOMO/LUMO 图垂直居中于对应能级，末端双箭头标 ΔE。
 
@@ -210,6 +225,9 @@ python scripts/make_level_figure.py \
   - `--note-out PATH` 指定 txt 路径
   - `--notes-on-figure` 回到旧行为：把脚注折行印在图底部（此时底边留白会按行数自动加高）
 - `--px-per-ev 95` 控制能量刻度疏密
+- `--dpi 300` 输出分辨率（**默认 300 ppi**，投稿够用）；`--dpi 100` 等于旧版像素尺寸
+  - 输出 `.tif/.tiff` 时用 TIFF + LZW 无损压缩，其余格式由 matplotlib 按扩展名决定
+  - 版式按 100 dpi 的像素坐标设计，改 dpi 只提高栅格密度，物理尺寸与排版不变
 - `--img-scale 0.5` 控制轨道图缩放；**0.5 配 180 px/Å 恰好让常规体系的两张图不重叠**（等效 90 px/Å）
 - `--font-scale 1.25` 画布很宽（≥2000 px）时放大全部字号；标注偏移与脚注行距会一起缩放
 - `--note "..."` 追加脚注（可多次），排在自动脚注之前，同样写入 txt

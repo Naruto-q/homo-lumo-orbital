@@ -325,10 +325,14 @@ def union_bbox(boxes, w, h, margin):
     return x1 - x0, y1 - y0, x0, y0
 
 
-def crop(src, dst, box):
+def crop(src, dst, box, dpi=None):
     w, h, x, y = box
-    subprocess.run([magick(), src, "-crop", "%dx%d+%d+%d" % (w, h, x, y), "+repage", dst],
-                   check=True)
+    args = [magick(), src, "-crop", "%dx%d+%d+%d" % (w, h, x, y), "+repage"]
+    if dpi:
+        args += ["-units", "PixelsPerInch", "-density", str(int(dpi))]
+    if dst.lower().endswith((".tif", ".tiff")):
+        args += ["-compress", "lzw"]          # TIFF 默认不压缩，一张就上 MB
+    subprocess.run(args + [dst], check=True)
 
 
 def label_bottom(bmp, out, text, font=None, pointsize=34, color="#333333"):

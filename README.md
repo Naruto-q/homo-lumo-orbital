@@ -181,6 +181,19 @@ python scripts/make_level_figure.py -o levels.png \
     --px-per-ev 95 --img-scale 0.5
 ```
 
+For journal submission, ask for TIFF and keep the rasters native:
+
+```bash
+python scripts/make_orbitals.py mol.fchk --name "Chloromethane" \
+    -o out/ --px-per-A 180 --img-format tif      # TIFF, 300 ppi tag, LZW
+python scripts/make_level_figure.py -o levels.tif out/*_orbitals.json \
+    --px-per-ev 95 --img-scale 0.33              # 300 ppi output, LZW
+```
+
+The level figure is written at **300 ppi by default** (`--dpi 100` reproduces the old
+pixel size). `--img-scale ≈ 100/--dpi` (0.33 at 300 ppi) lands the orbital bitmaps at
+native pixels; larger values upsample them and the script warns on stderr.
+
 Paths above are relative to `skills/homo-lumo-orbital/`. The figure text is English
 by default (`--lang zh` for Chinese); use `--label OLD=NEW` to give a system a
 display name that differs from the `--name` stored in its `*_orbitals.json`.
