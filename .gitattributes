@@ -1,0 +1,7 @@
+# Keep the repository LF-normalised even when edited on Windows.
+# Python and Tcl do not care, but mixed endings make every diff unreadable.
+* text=auto eol=lf
+
+*.png binary
+*.bmp binary
+*.tgz binary

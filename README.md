@@ -28,6 +28,115 @@ There is **no MCP server** and no npm runtime dependency. The Python scripts
 drive external binaries: Multiwfn, VMD (with Tachyon) and ImageMagick; the
 energy-level figure additionally needs `numpy` and `matplotlib`.
 
+## Platform support
+
+The scripts are plain Python 3 with no OS-specific code path left unguarded, so
+the same commands work on all three platforms:
+
+| Platform | Status | Platform-specific bits handled by the scripts |
+|---|---|---|
+| Linux | Tested end-to-end | `tachyon_LINUXAMD64` autodetected; `magick` or `convert` |
+| Windows | **Supported** — adapted and guarded, not yet tested end-to-end here | `Multiwfn.exe` / `vmd.exe` / `tachyon_WIN32.exe` autodetected; `convert.exe` (the Windows disk-conversion tool) is explicitly refused; Tcl templates receive bare cube filenames so backslashes never act as escapes; Tcl files are written with LF |
+| macOS | **Supported** — same code path as Linux, not tested end-to-end here | Tachyon found by glob inside the VMD tree (`tachyon_DARWINARM64` / `DARWINAMD64`); set `VMD_BIN` to the binary inside `VMD.app/Contents/MacOS` |
+
+On Windows keep working paths free of spaces and non-ASCII characters — that is
+a Multiwfn limitation (its Fortran `argv` parsing), not this skill's. Set the
+four `*_BIN` variables described below and run one low-resolution smoke test
+(`--res 600x450 --aasamples 1`) before a full-quality render.
+
+## Prerequisites
+
+Four external pieces are required. Nothing is bundled: the skill is a thin
+Python driver around binaries you install yourself. Check all four **before**
+the first run — a missing one fails at a different stage and the error is easy
+to misread.
+
+| Component | Role | Required | Check it with |
+|---|---|---|---|
+| Multiwfn | Reads the wavefunction, exports one cube per orbital, reports orbital energies | always | `Multiwfn` starts, or `echo $MULTIWFN_BIN` is set |
+| VMD + Tachyon | Renders the isosurfaces (Tachyon is the CPU ray tracer shipped with VMD) | always | `vmd -h` prints usage |
+| ImageMagick | Measures the content bbox, crops the white margin, tints the BMP | always | `magick -version` (IM7) or `convert -version` (IM6) |
+| Python 3.7+ with `numpy`, `matplotlib` | Parsing, orchestration, energy-level figure | numpy/matplotlib only for the figure | `python -c "import numpy, matplotlib; print('ok')"` |
+
+Binary lookup is `$VAR` first, then `PATH`, then a few well-known install
+locations. Override when autodetection misses:
+
+| Variable | Points at |
+|---|---|
+| `MULTIWFN_BIN` | Multiwfn executable |
+| `VMD_BIN` | `vmd` executable |
+| `TACHYON_BIN` | Tachyon executable |
+| `MAGICK_BIN` | ImageMagick `magick` — on Windows `magick.exe`, never `convert.exe` |
+
+### Installing ImageMagick
+
+ImageMagick is the one prerequisite that is often missing, easy to install
+wrong, or shadowed by an unrelated binary. Any version 6.9+ works; 7.x is
+recommended.
+
+**Windows**
+
+```powershell
+winget install --id ImageMagick.ImageMagick -e
+# alternatives: choco install imagemagick | scoop install imagemagick
+```
+
+Then open a **new** terminal and check `magick -version`.
+
+- Skip (and never rely on) the installer's "Install legacy utilities
+  (e.g. convert)" option. `C:\Windows\System32\convert.exe` is the Windows
+  FAT→NTFS conversion tool; the scripts refuse to call `convert` on Windows for
+  exactly this reason.
+- If `magick` is still not found (PATH not refreshed, or a non-default install
+  directory), point the variable at the full path:
+
+  ```bat
+  set MAGICK_BIN=C:\Program Files\ImageMagick-7.1.1-Q16-HDRI\magick.exe
+  ```
+
+  In PowerShell: `$env:MAGICK_BIN="C:\Program Files\ImageMagick-7.1.1-Q16-HDRI\magick.exe"`.
+
+**Linux**
+
+```bash
+sudo apt install imagemagick              # Debian / Ubuntu
+sudo dnf install ImageMagick              # Fedora / RHEL
+sudo pacman -S imagemagick                # Arch
+conda install -c conda-forge imagemagick  # no root, or keep it inside a conda env
+```
+
+Debian/Ubuntu ship IM6 under `apt`, which provides `convert` but no `magick`;
+on Linux and macOS the scripts fall back to `convert`, so that works as-is. For
+`magick` install 7.x (conda-forge, or the official AppImage/source build).
+Verify with `magick -version || convert -version`.
+
+**macOS**
+
+```bash
+brew install imagemagick        # IM7, provides `magick`
+port install ImageMagick        # MacPorts
+conda install -c conda-forge imagemagick
+```
+
+If `magick -version` reports nothing (mixed IM6/IM7 Homebrew state), bypass
+PATH: `export MAGICK_BIN="$(brew --prefix)/bin/magick"`.
+
+Nothing in this skill needs ImageMagick's PDF/ghostscript delegates, so the
+usual `policy.xml` restrictions on distro packages do not matter here — only
+PNG/BMP are used.
+
+### Installing Multiwfn and VMD
+
+- **Multiwfn** — free download from the author's site (free for academic use,
+  commercial licence required). It is a portable archive, not an installer.
+  The Windows binary is `Multiwfn.exe`; keep its directory free of spaces and
+  non-ASCII characters, because its Fortran `argv` parsing breaks otherwise.
+- **VMD** — free for academic use after registration at the UIUC site. Tachyon
+  ships inside the VMD installation. The binary is named differently per
+  platform (`tachyon_LINUXAMD64`, `tachyon_WIN32.exe`, `tachyon_DARWINARM64`);
+  the autodetect list covers all of them. `vmd -dispdev text` needs no display,
+  which is what the scripts use.
+
 ## Install in DSH
 
 From GitHub:
@@ -36,11 +145,12 @@ From GitHub:
 dsh plugin --profile <your-profile> add github:Naruto-q/homo-lumo-orbital
 ```
 
-From a release tarball (npm installs it globally, then the plugin manager
-finds the package by name):
+From a release tarball (grab `homo-lumo-orbital-<version>.tgz` from the
+[releases page](https://github.com/Naruto-q/homo-lumo-orbital/releases); npm
+installs it globally, then the plugin manager finds the package by name):
 
 ```bash
-npm install -g https://github.com/Naruto-q/homo-lumo-orbital/releases/download/v1.0.1/homo-lumo-orbital-1.0.1.tgz
+npm install -g ./homo-lumo-orbital-<version>.tgz
 dsh plugin --profile <your-profile> add homo-lumo-orbital
 ```
 
@@ -70,19 +180,6 @@ Paths above are relative to `skills/homo-lumo-orbital/`. The figure text is Engl
 by default (`--lang zh` for Chinese); use `--label OLD=NEW` to give a system a
 display name that differs from the `--name` stored in its `*_orbitals.json`.
 
-## External requirements
-
-| Component | Notes |
-|---|---|
-| Multiwfn | Set `MULTIWFN_BIN` if not on PATH |
-| VMD + Tachyon | `VMD_BIN`, `TACHYON_BIN`; `vmd -dispdev text` needs no display |
-| ImageMagick | `MAGICK_BIN`; on Windows use `magick`, never `convert` |
-| Python | `numpy`, `matplotlib` (for the level figure) |
-
-Scripts work on Linux, macOS and Windows. On Windows, set the four environment
-variables shown in `SKILL.md` and keep file paths free of spaces and non-ASCII
-characters (Multiwfn's Fortran argument parsing).
-
 ## Layout
 
 ```
@@ -101,9 +198,15 @@ skills/homo-lumo-orbital/
 ## Tested on
 
 Multiwfn (Linux build), VMD 1.9.3 with Tachyon 0.99.1 (CPU renderer),
-ImageMagick 7.1.2, Python 3.12, Debian/Ubuntu Linux. Windows/macOS code paths
-are supported but not yet tested end-to-end; run a low-resolution smoke test
-(`--res 600x450 --aasamples 1`) before the full-quality run.
+ImageMagick 7.1.2, Python 3.12, Debian/Ubuntu Linux — end to end, including the
+energy-level figure.
+
+The Windows path is adapted rather than merely "hoped to work": binary names
+(`Multiwfn.exe`, `vmd.exe`, `tachyon_WIN32.exe`), the `convert.exe` collision and
+backslashes in Tcl templates are all handled in code. It has not been exercised
+end to end on Windows here, so start with a low-resolution smoke test
+(`--res 600x450 --aasamples 1`) before a full-quality run. macOS shares the
+Linux code path and is supported on the same basis.
 
 ## License
 
