@@ -197,7 +197,11 @@ def main():
     ap.add_argument("--font-scale", type=float, default=1.0,
                     help="所有字号统一乘以此系数；画布很宽/很高时按需放大")
     ap.add_argument("--note", action="append", default=[],
-                    help="附加脚注（可多次给出），排在自动脚注之前")
+                    help="追加脚注（可多次），排在自动脚注之前；--no-note 时不生效")
+    ap.add_argument("--no-note", action="store_true", help="不画底部脚注（自动脚注一并去掉）")
+    ap.add_argument("--ylabel", default=None, help="纵轴标签，默认按 --lang 取文案")
+    ap.add_argument("--no-sub", action="store_true",
+                    help="列标题只留体系名，不画下面的 method/basis 小字")
     ap.add_argument("--margin-bot", type=int, default=MARGIN_BOT,
                     help="底部留白的最小像素；脚注行数多时会自动加高")
     args = ap.parse_args()
@@ -277,7 +281,8 @@ def main():
         ax.plot([AX_X - 7, AX_X], [y, y], color=C_TEXT, lw=1.4, zorder=3)
         ax.text(AX_X - 13, y, "%d" % e, ha="right", va="center", fontsize=15 * FS,
                 color=C_GREY, family=zh)
-    ax.text(46, (Y0 + y_of(e_min)) / 2, T["axis"], rotation=90, ha="center",
+    ax.text(46, (Y0 + y_of(e_min)) / 2,
+            args.ylabel if args.ylabel is not None else T["axis"], rotation=90, ha="center",
             va="center", fontsize=17 * FS, color=C_TEXT, family=zh)
 
     # 0 eV 虚线
@@ -304,8 +309,9 @@ def main():
         sub = "  ".join(t for t in (s["method"], s["basis"]) if t)
         ax.text(xc, Y0 - 80, s["name"], ha="center", va="bottom", fontsize=fs_name,
                 fontweight="bold", color=C_TEXT, family=zh)
-        ax.text(xc, Y0 - 46, sub, ha="center", va="bottom", fontsize=13 * FS, color=C_GREY,
-                family=zh)
+        if not args.no_sub:
+            ax.text(xc, Y0 - 46, sub, ha="center", va="bottom", fontsize=13 * FS,
+                    color=C_GREY, family=zh)
 
         for tag, E, idx, col, key, wh in (
                 ("LUMO", s["EL"], s["iL"], C_LUMO, "imgL", (wL, hL)),
@@ -340,15 +346,18 @@ def main():
                 va="center", fontsize=15 * FS, color="#333333", family=zh)
 
     # 页脚：英文脚注比中文长得多，按可用宽度折行并自动加高画布
-    notes = list(args.note) + [
+    if args.no_note:
+        notes = []
+    else:
+        notes = list(args.note) + [
         T["note_eig"] % _isoval_of(args.specs),
         T["note_scale"]]
-    degen = [s for s in specs if s["degenerate"]]
+    degen = [s for s in specs if s["degenerate"]] if not args.no_note else []
     if degen:
         notes.append("  ".join(T["degen"] % (s["name"],
                                              "/".join(str(x) for x in s["degenerate"]), s["iH"])
                                for s in degen))
-    posl = [s for s in specs if s["EL"] > 0]
+    posl = [s for s in specs if s["EL"] > 0] if not args.no_note else []
     if posl:
         notes.append(T["posl"] % ", ".join("%s (%+.2f eV)" % (s["name"], s["EL"])
                                            for s in posl))

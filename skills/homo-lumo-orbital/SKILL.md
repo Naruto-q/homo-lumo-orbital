@@ -1,12 +1,12 @@
 ---
 name: homo-lumo-orbital
-x-version: 2
+x-version: 3
 description: 从 Gaussian 波函数文件（.fch/.fchk）出发，用 Multiwfn 生成轨道 cube、VMD 渲染 HOMO/LUMO 等值面图，并可按统一像素比例拼成共享能量轴的能级图。触发词：HOMO、LUMO、分子轨道、轨道图、能级图、波函数可视化、Multiwfn、VMD、cube 文件、isosurface。
 whenToUse: The user asks for HOMO/LUMO or frontier-orbital visualization, molecular-orbital isosurfaces, orbital energy levels and gaps, or mentions Multiwfn, VMD, cube files, fch/fchk wavefunctions.
 metadata:
   title: "HOMO/LUMO Orbital Visualization"
   engines: "Multiwfn; VMD + Tachyon; ImageMagick; Python + matplotlib"
-version: 1.0.0
+version: 1.1.0
 description_zh: "HOMO/LUMO 轨道可视化：Multiwfn 抽 cube + VMD 渲染 + 统一比例 + 能级拼图"
 description_en: "HOMO/LUMO orbital visualization: Multiwfn cubes, VMD isosurfaces, consistent scale, energy-level figure."
 display_name: "HOMO/LUMO 轨道可视化"
@@ -108,6 +108,9 @@ python ~/.workbuddy/skills/homo-lumo-orbital/scripts/make_level_figure.py \
 - **图内文字默认英文**（主标题、纵轴 `Orbital energy / eV`、`0 eV`、脚注）：`--lang zh` 切回中文
 - `--label NAME=DISPLAY` 覆盖列标题（可多次），中文名 json 也能出英文图
 - `--no-title` 不画主标题；`--title "..."` 自定义主标题
+- `--ylabel "Energy(eV)"` 覆盖纵轴标签（默认 `Orbital energy / eV`，`--lang zh` 时为 `轨道能量 / eV`）
+- `--no-sub` 列标题只留体系名，不画下面的 method/basis 小字
+- `--no-note` 不画底部脚注（自动的能量说明、比例说明、简并提示、正 LUMO 提示一并去掉）
 - `--px-per-ev 95` 控制能量刻度疏密
 - `--img-scale 0.5` 控制轨道图缩放；**0.5 配 180 px/Å 恰好让常规体系的两张图不重叠**（等效 90 px/Å）
 - `--font-scale 1.25` 画布很宽（≥2000 px）时放大全部字号；标注偏移与脚注行距会一起缩放
