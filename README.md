@@ -200,6 +200,28 @@ display name that differs from the `--name` stored in its `*_orbitals.json`.
 The figure is title-less by default and drops its footnotes into
 `levels.notes.txt` (same stem as `-o`), so the PNG stays clean for papers.
 
+`--ylabel "Energy/eV"` overrides the vertical-axis caption (default `Energy / eV`).
+Opaque TIFFs are written as plain 24-bit RGB, because matplotlib's default RGBA
+output is rejected as an anomalous format by some submission systems.
+`--transparent-bg` makes the canvas fully transparent and flood-fills the
+border-connected white behind every orbital bitmap to `alpha=0` (white specular
+highlights inside the spheres are enclosed by coloured pixels and survive), which
+is what you want when the figure is pasted onto a slide.
+
+## Changelog
+
+**1.3.0**
+
+- `make_level_figure.py`: new `--transparent-bg` (transparent canvas + per-image
+  white cutout, TIFF keeps alpha); opaque TIFF now converted to RGB with the dpi
+  tag preserved.
+- `make_level_figure.py`: English axis caption shortened to `Energy / eV`.
+- `make_orbitals.py`: PCA view no longer crashes for degenerate geometries
+  (single atom / all atoms coincident) — SVD is taken with `full_matrices=True`
+  and singular values are padded before the aspect ratio is computed.
+
+**1.2.3** — 300 ppi by default, TIFF output for both scripts.
+
 ## Layout
 
 ```

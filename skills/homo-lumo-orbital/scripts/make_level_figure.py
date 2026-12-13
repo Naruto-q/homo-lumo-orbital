@@ -17,6 +17,9 @@
   python make_level_figure.py -o levels.png */../*_orbitals.json --px-per-ev 80 \
       --img-scale 0.31 --font-scale 1.25 --label "过氧化氢=Hydrogen peroxide"
 
+透明背景：--transparent-bg 会把画布设为全透明，并把每张轨道图与边缘连通的
+近白背景抠成 alpha=0（球体内部的白色高光不受影响），可直接叠在 PPT/深色板书上。
+
 输出默认 300 ppi；写 .tif/.tiff 时是 TIFF + LZW 无损压缩，可直接投稿；--dpi 可改。
 --img-scale 取约 100/dpi（300 ppi 时 0.33）时，轨道图刚好按原始像素落地，不会被放大糊掉。
 
@@ -29,9 +32,9 @@ import json
 import os
 import sys
 
+import numpy as np
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch
 
@@ -58,7 +61,7 @@ NOTE_PAD = 30       # 最后一行脚注到画布底边的距离
 # ---------------- 图内文字 ----------------
 TEXT = {
     "en": dict(
-        axis="Orbital energy / eV",
+        axis="Energy / eV",
         zero="0 eV",
         title="Frontier orbitals and orbital energy levels",
         note_eig="Energies are Kohn–Sham or HF orbital eigenvalues, not ionization "
@@ -110,6 +113,30 @@ def _resolve(p, base):
         if os.path.exists(c):
             return c
     return p
+
+
+def _cutout_white(path, thresh=24):
+    """把与图像边缘连通的近白背景抠成透明，返回 RGBA ndarray。
+
+    只从四个角做 floodfill：球体内部的白色高光被彩色像素包住，不会被误抠；
+    等值面与白底之间的抗锯齿过渡像素差值 > thresh，也不会蔓延进去。
+    """
+    from PIL import Image, ImageDraw
+    im = Image.open(path).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        r, g, b, a = px[xy]
+        if a and min(r, g, b) >= 255 - thresh:
+            ImageDraw.floodfill(im, xy, (255, 255, 255, 0), thresh=thresh)
+    return np.asarray(im)
+
+
+def _load_img(path, transparent_bg):
+    if transparent_bg:
+        return _cutout_white(path)
+    from PIL import Image
+    return np.asarray(Image.open(path).convert("RGB"))
 
 
 def _tw(fig, s, fontsize, family, weight="normal"):
@@ -220,6 +247,9 @@ def main():
                     help="底部留白的最小像素；脚注行数多时会自动加高")
     ap.add_argument("--dpi", type=int, default=300,
                     help="输出分辨率（默认 300 ppi，投稿够用）；100 等于旧版像素尺寸")
+    ap.add_argument("--transparent-bg", action="store_true",
+                    help="画布全透明，并把每张轨道图边缘连通的白底抠成 alpha=0"
+                         "（球体内部高光保留）；写 .tif 时仍是 LZW")
     args = ap.parse_args()
 
     FS = args.font_scale
@@ -255,10 +285,12 @@ def main():
     def y_of(e):
         return Y0 + (e_max - e) * PXEV
 
-    # 量图
+    # 量图（透明模式下顺带把白底抠掉，缓存数组避免重复解码）
     for s in specs:
+        s["im"] = {}
         for k in ("imgH", "imgL"):
-            im = mpimg.imread(s[k])
+            im = _load_img(s[k], args.transparent_bg)
+            s["im"][k] = im
             s.setdefault("wh", {})[k] = (im.shape[1] * args.img_scale,
                                          im.shape[0] * args.img_scale)
 
@@ -279,7 +311,8 @@ def main():
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)
     ax.axis("off")
-    fig.patch.set_facecolor("white")
+    fig.patch.set_facecolor("none" if args.transparent_bg else "white")
+    ax.set_facecolor("none")
     fig.canvas.draw()          # 让 renderer 就绪，后面量字宽要用
 
     # 主标题
@@ -336,7 +369,7 @@ def main():
                     fontsize=13.5 * FS, color=col, family=zh)
             ax.text(xb - 10, y + 9 * FS, "%+.2f" % E, ha="right", va="center",
                     fontsize=19 * FS, color=C_TEXT, family=zh)
-            im = mpimg.imread(s[key])
+            im = s["im"][key]
             w, h = wh
             ax.imshow(im, extent=(xi, xi + w, y + h / 2, y - h / 2),
                       interpolation="lanczos", zorder=2, aspect="auto")
@@ -409,10 +442,21 @@ def main():
     # 版式按 100 dpi 的像素坐标设计，改 --dpi 只放大栅格密度，物理尺寸与排版不变；
     # 轨道图是位图，--img-scale ≈ 100/--dpi 时刚好按原始像素落地，不会被放大糊掉。
     ext = os.path.splitext(args.out)[1].lower()
-    save_kw = dict(dpi=args.dpi, facecolor="white")
+    save_kw = dict(dpi=args.dpi,
+                   facecolor="none" if args.transparent_bg else "white",
+                   transparent=args.transparent_bg)
     if ext in (".tif", ".tiff"):
         save_kw["pil_kwargs"] = {"compression": "tiff_lzw"}
     fig.savefig(args.out, **save_kw)
+    # matplotlib 写 TIFF 一律带 alpha 通道；不透明模式下转回纯 RGB，
+    # 免得投稿系统/某些排版软件把 24-bit+alpha 当异常格式。
+    if ext in (".tif", ".tiff") and not args.transparent_bg:
+        from PIL import Image
+        im = Image.open(args.out)
+        if im.mode != "RGB":
+            im.convert("RGB").save(args.out, compression="tiff_lzw",
+                                   dpi=(args.dpi, args.dpi))
+            im.close()
     Wpx, Hpx = int(round(W * args.dpi / 100.0)), int(round(H * args.dpi / 100.0))
     print("saved %s  %d x %d px @ %d ppi  (%.2f x %.2f in)%s"
           % (args.out, Wpx, Hpx, args.dpi, Wpx / float(args.dpi), Hpx / float(args.dpi),

@@ -68,7 +68,10 @@ def pca_view_tcl(atoms, orient="h"):
     import numpy as np
     P = np.array([[a["x"], a["y"], a["z"]] for a in atoms], dtype=float)
     P -= P.mean(axis=0)
-    _, sv, Vt = np.linalg.svd(P, full_matrices=False)
+    # full_matrices=True 保证 Vt 恒为 3x3：单原子/双原子这类退化体系
+    # （原子数 < 3）时 full_matrices=False 只会给出 N 行，Vt[1]/Vt[2] 越界。
+    _, sv, Vt = np.linalg.svd(P, full_matrices=True)
+    sv = np.pad(sv, (0, max(0, 3 - len(sv))))   # 补齐到 3 个奇异值
     p1, p2, n = Vt[0].copy(), Vt[1].copy(), Vt[2].copy()
     if np.dot(np.cross(p1, p2), n) < 0:
         n = -n
@@ -87,8 +90,12 @@ def pca_view_tcl(atoms, orient="h"):
             cmds.append("rotate %s by %.4f" % (axis, ang))
     if not cmds:
         cmds = ["# 分子已在合适朝向，无需旋转"]
-    # 严格平面分子会有 sv[2]≈0，用相对下限避免除零
-    spread = sv[0] / max(sv[2], sv[0] * 1e-4)
+    # 严格平面分子会有 sv[2]≈0，用相对下限避免除零；
+    # 单原子/所有原子重合时 sv[0]≈0，长宽比无定义，直接给 1.0（走"接近球形"提示）
+    if sv[0] < 1e-12:
+        spread = 1.0
+    else:
+        spread = sv[0] / max(sv[2], sv[0] * 1e-4)
     return "\n".join(cmds), spread
 
 

@@ -6,7 +6,7 @@ whenToUse: The user asks for HOMO/LUMO or frontier-orbital visualization, molecu
 metadata:
   title: "HOMO/LUMO Orbital Visualization"
   engines: "Multiwfn; VMD + Tachyon; ImageMagick; Python + matplotlib"
-version: 1.2.3
+version: 1.3.0
 description_zh: "HOMO/LUMO 轨道可视化：Multiwfn 抽 cube + VMD 渲染 + 统一比例 + 能级拼图"
 description_en: "HOMO/LUMO orbital visualization: Multiwfn cubes, VMD isosurfaces, consistent scale, energy-level figure."
 display_name: "HOMO/LUMO 轨道可视化"
@@ -214,10 +214,13 @@ python scripts/make_level_figure.py -o levels.tif ... --img-scale 0.33
 
 共享一根能量轴，每套体系一列：左侧能级短棒 + 数值，右侧 HOMO/LUMO 图垂直居中于对应能级，末端双箭头标 ΔE。
 
-- **图内文字默认英文**（列标题、纵轴 `Orbital energy / eV`、`0 eV`）：`--lang zh` 切回中文
+- **图内文字默认英文**（列标题、纵轴 `Energy / eV`、`0 eV`）：`--lang zh` 切回中文
 - **默认不画主标题**：图面最上面直接就是列标题；需要标题时显式 `--title "..."`（`--no-title` 保留兼容）
 - `--label NAME=DISPLAY` 覆盖列标题（可多次），中文名 json 也能出英文图
-- `--ylabel "Energy(eV)"` 覆盖纵轴标签（默认 `Orbital energy / eV`，`--lang zh` 时为 `轨道能量 / eV`）
+- `--ylabel "Energy/eV"` 覆盖纵轴标签（默认 `Energy / eV`，`--lang zh` 时为 `轨道能量 / eV`）
+- `--transparent-bg` 画布全透明，并把每张轨道图**与边缘连通的**近白背景 floodfill 成 `alpha=0`
+  （球体内部的白色高光被彩色像素包住，不会误抠），适合叠在 PPT/深色板书上
+  - 默认白底；透明模式写 `.tif` 时保留 alpha（TrueColorAlpha + LZW）
 - `--no-sub` 列标题只留体系名，不画下面的 method/basis 小字
 - **脚注默认不进图**：自动脚注（等值面取值、像素比例、简并提示、正 LUMO 提示）写到与输出同名的
   `<输出名>.notes.txt`（如 `levels.notes.txt`），图面保持干净，投稿/排版时脚注另贴图注即可
@@ -226,7 +229,8 @@ python scripts/make_level_figure.py -o levels.tif ... --img-scale 0.33
   - `--notes-on-figure` 回到旧行为：把脚注折行印在图底部（此时底边留白会按行数自动加高）
 - `--px-per-ev 95` 控制能量刻度疏密
 - `--dpi 300` 输出分辨率（**默认 300 ppi**，投稿够用）；`--dpi 100` 等于旧版像素尺寸
-  - 输出 `.tif/.tiff` 时用 TIFF + LZW 无损压缩，其余格式由 matplotlib 按扩展名决定
+  - 输出 `.tif/.tiff` 时用 TIFF + LZW 无损压缩；**不透明模式下自动转纯 RGB**（matplotlib 默认
+    写出的 32-bit RGBA 常被投稿系统判为异常格式），dpi 标签同步写回
   - 版式按 100 dpi 的像素坐标设计，改 dpi 只提高栅格密度，物理尺寸与排版不变
 - `--img-scale 0.5` 控制轨道图缩放；**0.5 配 180 px/Å 恰好让常规体系的两张图不重叠**（等效 90 px/Å）
 - `--font-scale 1.25` 画布很宽（≥2000 px）时放大全部字号；标注偏移与脚注行距会一起缩放
